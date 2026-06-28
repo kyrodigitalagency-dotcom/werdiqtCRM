@@ -1,0 +1,150 @@
+// Werdiqt Editorial CRM - Prisma Schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// Raw Articles ingested from RSS / NewsAPI
+// ─────────────────────────────────────────────
+model RawArticle {
+  id             String   @id @default(cuid())
+  title          String
+  summary        String?
+  fullContent    String?
+  url            String   @unique
+  source         String
+  category       String?
+  image          String?
+  publishedAt    DateTime?
+  importedAt     DateTime @default(now())
+  duplicateScore Float    @default(0)
+
+  analysis       AIArticleAnalysis?
+  suggestedMarkets SuggestedMarket[]
+
+  @@map("raw_articles")
+}
+
+// ─────────────────────────────────────────────
+// AI analysis result for each article
+// ─────────────────────────────────────────────
+model AIArticleAnalysis {
+  id              String     @id @default(cuid())
+  articleId       String     @unique
+  article         RawArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  importanceScore Float      @default(0)
+  category        String?
+  eventType       String?
+  marketPotential String     @default("Unknown") // High / Medium / Low
+  reasoning       String?
+  processedAt     DateTime   @default(now())
+
+  @@map("ai_article_analyses")
+}
+
+// ─────────────────────────────────────────────
+// AI-generated suggested prediction markets
+// ─────────────────────────────────────────────
+model SuggestedMarket {
+  id                 String            @id @default(cuid())
+  articleId          String
+  article            RawArticle        @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  title              String
+  description        String
+  category           String
+  deadline           DateTime?
+  resolutionCriteria String?
+  resolutionSource   String?
+  confidence         Float             @default(0)
+  expectedPopularity Float             @default(0)
+  reasoning          String?
+  status             SuggestedStatus   @default(PENDING)
+  rejectionReason    String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  publishedMarket    Market?
+
+  @@map("suggested_markets")
+}
+
+enum SuggestedStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EDITED
+}
+
+// ─────────────────────────────────────────────
+// Final published prediction markets
+// ─────────────────────────────────────────────
+model Market {
+  id               String          @id @default(cuid())
+  title            String
+  description      String
+  rules            String?
+  deadline         DateTime?
+  category         String
+  status           MarketStatus    @default(OPEN)
+  resolutionSource String?
+  sourceMarketId   String?         @unique
+  sourceMarket     SuggestedMarket? @relation(fields: [sourceMarketId], references: [id])
+  publishedAt      DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@map("markets")
+}
+
+enum MarketStatus {
+  OPEN
+  CLOSED
+  RESOLVED
+  CANCELLED
+}
+
+// ─────────────────────────────────────────────
+// System event log
+// ─────────────────────────────────────────────
+model SystemLog {
+  id        String    @id @default(cuid())
+  type      LogType
+  message   String
+  metadata  Json?
+  createdAt DateTime  @default(now())
+
+  @@map("system_logs")
+}
+
+enum LogType {
+  RSS_ERROR
+  NEWSAPI_ERROR
+  AI_ERROR
+  DUPLICATE_DETECTED
+  MARKET_PUBLISHED
+  JOB_SUCCESS
+  JOB_FAILURE
+  MARKET_APPROVED
+  MARKET_REJECTED
+  INFO
+}
+
+// ─────────────────────────────────────────────
+// AI memory / feedback learning
+// ─────────────────────────────────────────────
+model AIMemory {
+  id                   String   @id @default(cuid())
+  category             String   @unique
+  approvedCount        Int      @default(0)
+  rejectedCount        Int      @default(0)
+  preferredDeadlineDays Int     @default(30)
+  preferredSources     String[] @default([])
+  updatedAt            DateTime @updatedAt
+
+  @@map("ai_memory")
+}
