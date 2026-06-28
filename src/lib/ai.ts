@@ -9,7 +9,7 @@ const apiKeys = (process.env.DEEPSEEK_API_KEY || '')
   .filter(Boolean)
 
 if (apiKeys.length === 0) {
-  log('WARN', 'No API keys provided in DEEPSEEK_API_KEY')
+  log('INFO', 'No API keys provided in DEEPSEEK_API_KEY')
 }
 
 let currentKeyIndex = 0
@@ -97,7 +97,7 @@ export async function analyseArticle(
 
     // Use streaming as per user's original code pattern
     const client = getNextClient()
-    const completion = await client.chat.completions.create({
+    const completion: any = await client.chat.completions.create({
       model: MODEL,
       messages: [
         { role: 'system', content: systemPromptWithMemory },
@@ -109,7 +109,7 @@ export async function analyseArticle(
       // Pass the extra body parameters as requested to disable thinking tokens if applicable
       extra_body: { chat_template_kwargs: { thinking: false } },
       stream: true,
-    })
+    } as any)
 
     for await (const chunk of completion) {
       if (!chunk.choices?.length) continue
